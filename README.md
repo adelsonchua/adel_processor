@@ -15,12 +15,14 @@ ADEL intentionally keeps the architectural state and instruction format small:
 
 The processor is small enough for the complete instruction encoding and datapath to be discussed as a single coherent design, while still supporting non-trivial programs containing arithmetic, bitwise operations, loops, multiplication by repeated addition, division by repeated subtraction, and Fibonacci-style recurrences.
 
+In the [ADEL simulator](adel-simulator.html), the processor can also interact with simulated input and output devices through its registers. Programs can read switches and sensors, control displays and motors, and exchange data with peripheral memory using the existing instruction set. Configurable I/O makes it possible to study complete systems that respond to user input and produce visible or audible output.
+
 ---
 
 ## Architecture at a Glance
 
 | Property | ADEL |
-|---|---|
+|:---|:---|
 | Instruction width | 16 bits |
 | Data width | 8 bits |
 | General-purpose registers | 4 × 8-bit (`R0`–`R3`) |
@@ -56,7 +58,7 @@ Every instruction uses the same 16-bit format.
 ```
 
 | Field | Bits | Description |
-|---|---:|---|
+|:---|:---|:---|
 | `W` | 15 | Register-file write control. `1` selects an ALU instruction; `0` selects a branch instruction. |
 | `OPC` | 14:13 | Operation code. Its interpretation depends on `W`. |
 | `RS` | 12 | Selects the second ALU operand: immediate (`0`) or register (`1`). For branches, this field is unused and encoded as `0`. |
@@ -73,7 +75,7 @@ The format deliberately allows instruction bits to drive the datapath almost dir
 ADEL contains four 8-bit general-purpose registers.
 
 | Register | Encoding |
-|---|---:|
+|:---|:---|
 | `R0` | `00` |
 | `R1` | `01` |
 | `R2` | `10` |
@@ -97,7 +99,7 @@ For register-register instructions, the upper six bits of the `CONST/SRC2` field
 When `W = 1`, the instruction is an arithmetic or logical operation and `OPC` selects the ALU function.
 
 | `OPC` | Operation |
-|---:|---|
+|:---|:---|
 | `00` | ADD |
 | `01` | SUB |
 | `10` | AND |
@@ -125,7 +127,7 @@ R[DEST] <- R[SRC1] OP R[SRC2]
 For this form, `RS = 1` and bits `[7:2]` are zero.
 
 | Instruction | Semantics |
-|---|---|
+|:---|:---|
 | `ADD Rd, Rs1, Rs2` | `Rd = Rs1 + Rs2` |
 | `SUB Rd, Rs1, Rs2` | `Rd = Rs1 - Rs2` |
 | `AND Rd, Rs1, Rs2` | `Rd = Rs1 & Rs2` |
@@ -167,7 +169,7 @@ R[DEST] <- R[SRC1] OP IMM8
 The immediate occupies bits `[7:0]` and is encoded in 8-bit two's-complement form. The assembler uses the `I` suffix to distinguish immediate instructions.
 
 | Instruction | Semantics |
-|---|---|
+|:---|:---|
 | `ADDI Rd, Rs1, imm8` | `Rd = Rs1 + imm8` |
 | `SUBI Rd, Rs1, imm8` | `Rd = Rs1 - imm8` |
 | `ANDI Rd, Rs1, imm8` | `Rd = Rs1 & imm8` |
@@ -203,7 +205,7 @@ When `W = 0`, the instruction is interpreted as a conditional branch rather than
 The branch tests the value of `R[SRC1]` relative to zero. `OPC` is therefore re-used as a branch-condition code.
 
 | `OPC` | Mnemonic | Branch condition |
-|---:|---|---|
+|:---|:---|:---|
 | `00` | `BEQ` | `R[SRC1] == 0` |
 | `01` | `BNE` | `R[SRC1] != 0` |
 | `10` | `BLT` | `R[SRC1] < 0` |
@@ -263,7 +265,7 @@ If `R2 != 0`, execution continues at `PC - 2`. Otherwise, execution continues at
 # Complete Instruction Set
 
 | Mnemonic | Syntax | `W` | `OPC` | `RS` | Operation |
-|---|---|---:|---:|---:|---|
+|:---|:---|:---|:---|:---|:---|
 | `ADD` | `ADD Rd, Rs1, Rs2` | 1 | 00 | 1 | `Rd = Rs1 + Rs2` |
 | `ADDI` | `ADDI Rd, Rs1, imm8` | 1 | 00 | 0 | `Rd = Rs1 + imm8` |
 | `SUB` | `SUB Rd, Rs1, Rs2` | 1 | 01 | 1 | `Rd = Rs1 - Rs2` |
@@ -392,96 +394,28 @@ This keeps control flow intentionally simple: there are no condition flags and n
 
 ---
 
-# Example Program
+# Simulated I/O
 
-The following program initializes `R2` to 5, increments `R1` once per loop iteration, decrements `R2`, and repeats until `R2` reaches zero.
+The simulator connects peripherals directly to selected register bits. An output device observes values written by the processor, while an input device supplies values to its assigned bits. Programs use ordinary ALU instructions to read, mask, and update these values, and conditional branches to poll inputs and control execution. This interface uses the existing instruction encoding and requires no additional I/O opcodes or memory addresses.
 
-```asm
-        ADDI R2, R2, 5
-loop:
-        ADDI R1, R1, 1
-        SUBI R2, R2, 1
-        BNE  R2, -2
-```
+The **I/O configuration** supports a single peripheral connected to `R3`. **Free Play** provides two peripheral slots, each independently assigned to `R0`, `R1`, `R2`, or `R3`. This allows combinations such as buttons on one register and an LED bank on another. Two output devices can observe the same register; devices that drive inputs can overwrite shared register bits, so the simulator flags these assignments.
 
-Its machine code is:
+Available peripherals cover several types of interaction:
 
-| Address | Assembly | Machine code |
-|---:|---|---:|
-| `0x00` | `ADDI R2, R2, 5` | `0x8A05` |
-| `0x01` | `ADDI R1, R1, 1` | `0x8501` |
-| `0x02` | `SUBI R2, R2, 1` | `0xAA01` |
-| `0x03` | `BNE R2, -2` | `0x22FE` |
+| Category | Simulated peripherals |
+|:---|:---|
+| Digital input | Eight momentary pushbuttons, four switches with four LEDs, rotary encoder with pushbutton and LEDs, 4×4 matrix keypad |
+| Displays | Eight LEDs, RGB LED, two hexadecimal 7-segment digits, raw 7-segment digit, 8×8 LED matrix, 16×2 character LCD |
+| Analog and sound | 8-bit ADC, 8-bit DAC, piezo buzzer |
+| Actuators and timing | Eight relays, stepper motor, servo motor, DC motor with H-bridge, PWM output, cycle timer with display |
+| Sensors and expansion | Ultrasonic distance sensor, 8-bit serial shift register, I²C temperature/light sensor |
+| Peripheral memory | 16 × 4-bit memory, 256-byte SPI flash |
 
-When the branch at address `0x03` is taken,
+Each configuration shows its register-bit mapping and operating instructions. For example, the switch/LED configuration supplies switch states in `R3[7:4]` and uses `R3[3:0]` to drive four LEDs. The ADC converts an adjustable simulated input of 0–5 V into a byte from 0–255; the DAC converts a register byte into a simulated voltage over the same range. Input devices refresh their assigned bits, so programs must account for those bits when using a connected register for calculations.
 
-```text
-PCnext = 3 + (-2) = 1
-```
+Some peripherals respond to sequences of register writes and retain their own state. The LED matrix stores a pixel on a rising write strobe. The LCD receives each byte as two four-bit transfers, with each nibble latched on the falling enable edge. Keypad scanning, stepper coil sequences, and SPI/I²C transfers similarly let programs practice device-control protocols through register operations. Stateful peripherals are processed on every simulated processor cycle, including cycles between screen updates.
 
-so execution returns to the instruction at address `0x01`.
-
-After five loop iterations:
-
-```text
-R1 = 5
-R2 = 0
-```
-
-and the branch falls through to the next sequential instruction.
-
----
-
-# Assembler
-
-`assembler.py` implements the ADEL instruction encoding and converts assembly instructions into 16-bit hexadecimal machine code.
-
-The core assembler function is:
-
-```python
-parse_instruction(instruction)
-```
-
-For example:
-
-```python
-parse_instruction("SUBI R3, R1, -31")
-```
-
-produces:
-
-```text
-ADE1
-```
-
-The supplied script also contains several example programs, including:
-
-- multiplication using repeated addition,
-- division using repeated subtraction,
-- Fibonacci sequence generation,
-- loop examples, and
-- simple display/counting programs.
-
-The script writes assembled instructions in Logisim's `v2.0 raw` memory-file format, making the output directly loadable into an instruction ROM for simulation.
-
----
-
-# HDL Interface
-
-The SystemVerilog processor core has a deliberately small interface:
-
-```systemverilog
-module adel (
-    input clk,
-    input nrst,
-    input [15:0] inst,
-    output reg [7:0] pc
-);
-```
-
-`nrst` is an active-low asynchronous reset. When asserted, the PC and all four registers are cleared to zero.
-
-The core exposes the PC and accepts the corresponding instruction word as an input, allowing instruction memory to remain outside the core.
+These devices extend the simulator's teaching environment. Peripheral memory is accessed through its port protocol, while the processor retains its base architecture without data-memory load/store instructions. The models support experiments with polling, bit manipulation, timing, and device control; their behavior and signal mappings are defined by the simulator.
 
 ---
 
