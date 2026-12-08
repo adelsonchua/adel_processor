@@ -1,0 +1,7 @@
+{
+    "DESIGN_NAME": "adel",
+    "VERILOG_FILES": ["dir::adel.sv"],
+    "CLOCK_PORT": "clk",
+    "CLOCK_PERIOD": 10,
+    "FP_ASPECT_RATIO": 0.5
+}

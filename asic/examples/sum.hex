@@ -1,0 +1,7 @@
+// R1 = 4 + 3 + 2 + 1; R2 counts down to zero.
+8400 // ADD R1, R0, 0
+8804 // ADD R2, R0, 4
+9502 // ADD R1, R1, R2
+AA01 // SUB R2, R2, 1
+22FE // BNE R2, -2
+0000 // BEQ R0, 0 (stop at this address)
