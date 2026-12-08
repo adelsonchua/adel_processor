@@ -419,6 +419,12 @@ These devices extend the simulator's teaching environment. Peripheral memory is 
 
 ---
 
+## SKY130 ASIC flow
+
+The [SKY130 walkthrough](asic/README.md) uses the same [ADEL RTL](adel.sv)
+as this repository. It includes an ISA smoke test, a Yosys synthesis check,
+and an OpenLane 2 configuration for the standalone processor core.
+
 # Design Scope
 
 ADEL is intentionally not a general-purpose production processor. It omits features that would obscure the fundamental datapath and control-flow mechanisms being demonstrated:
